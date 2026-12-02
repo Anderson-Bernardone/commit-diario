@@ -1,7 +1,7 @@
 'use strict';
 /* Commit Diário · AZ-104 daily practice. Vanilla JS, offline-first. */
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const STORE_KEY = 'commitDiario.v1';
 const LESSON_SIZE = 7;
 const DAILY_SIZE = 10;
