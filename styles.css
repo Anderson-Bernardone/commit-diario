@@ -149,6 +149,9 @@ button{font-family:inherit;color:inherit}
 .sheet details{margin-top:6px;background:rgba(255,255,255,.65);border-radius:12px;padding:8px 10px}
 .sheet summary{font-weight:900;cursor:pointer}
 .sheet details div{margin-top:6px;color:var(--ink)}
+.trapbox{background:var(--gold-t);border:2px solid #F3D48A;border-radius:12px;padding:9px 11px;margin:0 0 10px;color:#5C3D00;font-weight:800;line-height:1.45}
+.trapbox .tl{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:900;letter-spacing:.08em;color:var(--gold-ink);margin-bottom:3px}
+.notebox{background:rgba(255,255,255,.75);border:2px dashed #CBD3DE;border-radius:12px;padding:8px 10px;margin:0 0 10px;color:var(--ink);font-weight:700;font-size:13px;line-height:1.45}
 .flag{color:var(--faint)}.flag.on{color:var(--gold)}
 
 /* done */

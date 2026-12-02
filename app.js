@@ -1,7 +1,7 @@
 'use strict';
 /* Commit Diário · AZ-104 daily practice. Vanilla JS, offline-first. */
 
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.1.0';
 const STORE_KEY = 'commitDiario.v1';
 const LESSON_SIZE = 7;
 const DAILY_SIZE = 10;
@@ -311,6 +311,14 @@ const SUBNET_GENS = [
        ['Only if both VNets are in the same subscription', 'Peering works across subscriptions and even across tenants.']], exp, 'VNet peering');
   }
 ];
+function flashOf(q) {
+  const ansText = q.type === 'single' || q.type === 'multi' || q.type === 'yn' ? q.ans.map(i => q.opts[i].t)
+    : q.type === 'grid' ? q.rows.map((r, i) => r + ' ' + (q.ans[i] ? 'Yes' : 'No'))
+    : q.type === 'select' ? q.boxes.map(b => b.label + ': ' + b.opts[b.ans])
+    : q.type === 'order' ? q.ans.map((pi, k) => (k + 1) + '. ' + q.pool[pi]) : q.answer;
+  return { id: 'flash-' + q.id, src: q.id, gen: true, kind: 'flash', d: q.d, sub: 'Exam trap', type: 'reveal', q: q.q, img: q.img, ansImg: [], notes: [],
+    answer: ansText, exp: q.trap, trap: q.trap };
+}
 function subnetQuestion() { return SUBNET_GENS[rnd(0, SUBNET_GENS.length - 1)](); }
 
 /* ---------------------------------------------------------------- sessions */
@@ -338,6 +346,11 @@ function startSession(kind, opts) {
     for (let i = 0; i < DAILY_SIZE; i++) items.push(subnetQuestion()); title = 'Subnet trainer';
   } else if (kind === 'mock') {
     items = weightedPick(MOCK_SIZE, [], q => q.type !== 'reveal'); title = 'Mock exam';
+  } else if (kind === 'traps') {
+    const pool = BANK.filter(q => q.trap);
+    const weak = shuffle(pool.filter(q => S.q[q.id] && S.q[q.id].w > 0 && S.q[q.id].b < 3));
+    const rest = shuffle(pool.filter(q => !weak.includes(q)));
+    items = weak.concat(rest).slice(0, 15).map(q => flashOf(q)); title = 'Exam traps';
   } else if (kind === 'list') {
     items = opts.ids.map(id => BY[id]).filter(Boolean); title = opts.title || 'Practice';
   }
@@ -396,6 +409,7 @@ function record(ok) {
     L.first++; S.stats.answered++;
     if (ok) { L.correct++; S.stats.correct++; }
     if (!q.gen) srsUpdate(q.id, ok);
+    else if (q.kind === 'flash') { if (!ok) srsUpdate(q.src, false); }
     else if (ok) S.stats.subnet++;
     if (!ok && !q.gen) L.wrong.push(q.id);
   }
@@ -603,6 +617,7 @@ function renderReview() {
       <button class="btn small ${dis ? 'off' : ''}" data-a="${act}">${btn}</button></div>`;
   return `<div class="pad">
     <h2 class="h2">Review</h2><p class="sub" style="margin:4px 0 14px">Spaced repetition brings questions back right before you forget them.</p>
+    ${card('target', '#C98400', 'Exam traps', `${BANK.filter(q => q.trap).length} trap cards. Quick flips, your weak spots first`, 'Flip', 'traps', false)}
     ${card('review', '#E0444B', 'Fix mistakes', mist ? `${mist} question${mist > 1 ? 's' : ''} you got wrong` : 'No open mistakes. Nice!', 'Go', 'mistakes', !mist)}
     ${card('clock', '#1A7CF5', 'Due today', due ? `${due} question${due > 1 ? 's' : ''} ready for review` : 'Nothing due right now', 'Go', 'due', !due)}
     ${card('trophy', '#F5A60A', 'Mock exam', `${MOCK_SIZE} questions · ${MOCK_MINUTES} min · no hints${S.stats.bestMock ? ` · best ${S.stats.bestMock}` : ''}`, 'Start', 'mock', false)}
@@ -702,6 +717,7 @@ function renderLesson() {
     <div class="tags"><span class="tag" style="color:${D.sh};background:${D.c}1A">${esc(q.sub && !/^(manage|implement|deploy|configure|monitor) /i.test(q.sub) ? q.sub : D.name)}</span>
       ${it.retry ? '<span class="tag retry">Try again</span>' : ''}
       ${L.mock ? `<span class="tag">${L.i + 1} of ${total}</span>` : ''}
+      ${q.old ? '<span class="tag old">Outdated scenario</span>' : ''}
       ${(q.notes || []).map(n => `<span class="tag ${/retired|deprecated/i.test(n) ? 'old' : 'warn'}">${esc(n)}</span>`).join('')}</div>
     <div class="qtext">${md(q.q)}</div>
     ${imgsHtml(q.img)}`;
@@ -764,15 +780,25 @@ function renderAnswerArea(q) {
       ${ch && !L.ok ? `<div class="card" style="background:var(--green-t);border-color:#A8E6C2"><div class="lab" style="font-weight:900;color:var(--green-ink)">Correct order</div>${q.ans.map((pi, k) => `<div style="font-weight:800;color:var(--green-ink)">${k + 1}. ${esc(q.pool[pi])}</div>`).join('')}</div>` : ''}`;
   }
   if (q.type === 'reveal') {
-    if (!L.revealed) return `<div class="card" style="background:var(--soft)"><div style="font-weight:900">Answer it in your head first</div><div class="sub" style="margin-top:4px">This one depends on the exhibit, so the app can't grade it. Think it through, reveal the answer and be honest.</div></div>`;
+    if (!L.revealed) return q.kind === 'flash'
+      ? `<div class="card" style="background:var(--gold-t);border-color:#F3D48A"><div style="font-weight:900;color:var(--gold-ink)">What's the trap here?</div><div class="sub" style="margin-top:4px">Say the answer and the catch out loud, then flip the card.</div></div>`
+      : `<div class="card" style="background:var(--soft)"><div style="font-weight:900">Answer it in your head first</div><div class="sub" style="margin-top:4px">This one depends on the exhibit, so the app can't grade it. Think it through, reveal the answer and be honest.</div></div>`;
     return `<div class="card" style="background:var(--blue-t);border-color:#BBD7FB"><div class="lab" style="font-weight:900;color:var(--blue-ink);font-size:12px;letter-spacing:.06em">ANSWER</div>${q.answer.map(a => `<div style="font-weight:800;margin-top:4px">${esc(a)}</div>`).join('')}</div>
+      ${q.kind === 'flash' ? '' : trapHtml(q)}
       ${imgsHtml(q.ansImg, 'Answer area')}
-      <details open class="card"><summary style="font-weight:900;cursor:pointer">Explanation</summary><div class="sub" style="color:var(--ink);margin-top:6px;line-height:1.5">${esc(q.exp)}</div></details>`;
+      ${q.kind === 'flash' ? `<div class="trapbox" style="font-size:16px"><div class="tl">${ic('target', 14, '#8A5A00')} EXAM TRAP</div>${esc(q.trap)}</div>` : `<details open class="card"><summary style="font-weight:900;cursor:pointer">Explanation</summary><div class="sub" style="color:var(--ink);margin-top:6px;line-height:1.5">${esc(q.exp)}</div></details>`}`;
   }
   return '';
 }
+function trapHtml(q) {
+  let h = '';
+  if (q.trap) h += `<div class="trapbox"><div class="tl">${ic('target', 14, '#8A5A00')} EXAM TRAP</div>${esc(q.trap)}</div>`;
+  if (q.fixed) h += `<div class="notebox"><strong>Answer corrected.</strong> ${esc(q.review || '')}</div>`;
+  else if (q.review) h += `<div class="notebox"><strong>Heads-up.</strong> ${esc(q.review)}</div>`;
+  return h;
+}
 function whyHtml(q) {
-  const parts = [];
+  const parts = [trapHtml(q)];
   if (q.type === 'single' || q.type === 'yn' || q.type === 'multi') {
     if (L.ok) q.ans.forEach(i => parts.push(`<p>${esc(q.opts[i].why)}</p>`));
     else {
@@ -791,7 +817,7 @@ function whyHtml(q) {
 function renderFooter(q) {
   if (q.type === 'reveal' && !L.mock) {
     if (!L.revealed) return `<div class="lfoot"><button class="btn" data-a="reveal">Show answer</button></div>`;
-    return `<div class="sheet neu"><div class="st" style="color:var(--blue-ink)">Did you get it right?</div><div class="row" style="margin-top:12px"><button class="btn red" data-a="grade" data-v="0">I missed it</button><button class="btn green" data-a="grade" data-v="1">I got it</button></div></div>`;
+    return `<div class="sheet neu"><div class="st" style="color:var(--blue-ink)">${q.kind === 'flash' ? 'Did you know this trap?' : 'Did you get it right?'}</div><div class="row" style="margin-top:12px"><button class="btn red" data-a="grade" data-v="0">I missed it</button><button class="btn green" data-a="grade" data-v="1">I got it</button></div></div>`;
   }
   if (!L.checked) return `<div class="lfoot"><button class="btn ${canCheck() ? '' : 'off'}" data-a="check">${L.mock ? (L.i === L.queue.length - 1 ? 'Finish exam' : 'Next') : 'Check'}</button></div>`;
   const titles = ['Nice!', 'Great job!', 'Correct!', 'Nailed it!', 'You got it!'];
@@ -950,6 +976,7 @@ function onClick(e) {
     case 'tab': UI.tab = v; SFX.tap(); render(); if (v === 'user') offlineStatus(); $('#mainScroll') && ($('#mainScroll').scrollTop = 0); break;
     case 'daily': startSession('daily'); break;
     case 'mistakes': startSession('mistakes'); break;
+    case 'traps': startSession('traps'); break;
     case 'due': startSession('due'); break;
     case 'flagged': startSession('flagged'); break;
     case 'subnet': startSession('subnet'); break;
