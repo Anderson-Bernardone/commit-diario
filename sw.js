@@ -1,5 +1,5 @@
 /* Commit Diário service worker: offline shell + image cache. Bump SHELL_CACHE on every deploy. */
-const SHELL_CACHE = 'cd-shell-v1.0.1';
+const SHELL_CACHE = 'cd-shell-v1.0.2';
 const IMG_CACHE = 'cd-img-v1';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'data/bank.json', 'manifest.webmanifest',
@@ -25,11 +25,13 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(IMG_CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
     return;
   }
-  // Shell and bank: serve from cache, refresh in the background (stale-while-revalidate).
-  e.respondWith(caches.open(SHELL_CACHE).then(c => c.match(req, { ignoreSearch: true }).then(hit => {
-    const net = fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => hit);
-    return hit || net;
-  })));
+  // Shell and bank: network first (so updates show up right away), cache when offline or slow.
+  e.respondWith(caches.open(SHELL_CACHE).then(c => {
+    const net = fetch(req, { cache: 'no-cache' }).then(res => { if (res.ok) c.put(req, res.clone()); return res; });
+    const timeout = new Promise(r => setTimeout(r, 3500)).then(() => c.match(req, { ignoreSearch: true }));
+    return Promise.race([net.catch(() => c.match(req, { ignoreSearch: true })), timeout.then(hit => hit || net)])
+      .then(res => res || c.match('index.html'));
+  }));
 });
 
 self.addEventListener('message', e => {

@@ -1,7 +1,7 @@
 'use strict';
 /* Commit Diário · AZ-104 daily practice. Vanilla JS, offline-first. */
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.2';
 const STORE_KEY = 'commitDiario.v1';
 const LESSON_SIZE = 7;
 const DAILY_SIZE = 10;
@@ -989,7 +989,7 @@ function onClick(e) {
     case 'unplace': if (L.checked) break; L.order = L.order.filter(x => x !== +v); SFX.tap(); render(); break;
     case 'check': doCheck(); break;
     case 'next': nextQuestion(); break;
-    case 'reveal': L.revealed = true; SFX.tap(); render(); break;
+    case 'reveal': L.revealed = true; SFX.tap(); render(); { const sc = $('#lessonScroll'); if (sc) sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' }); } break;
     case 'grade': selfGrade(v === '1'); break;
     case 'zoom': openViewer(el.dataset.src); break;
     case 'finish': finishDone(); break;
