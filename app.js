@@ -1,7 +1,7 @@
 'use strict';
 /* Commit Diário · AZ-104 daily practice. Vanilla JS, offline-first. */
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 const STORE_KEY = 'commitDiario.v1';
 const LESSON_SIZE = 7;
 const DAILY_SIZE = 10;
@@ -177,28 +177,47 @@ function newBadges() {
 }
 
 /* ---------------------------------------------------------------- sound */
-let AC = null;
+let AC = null, MASTER = null, VERB = null;
 function applyAudioSession() {
   try { if (navigator.audioSession) navigator.audioSession.type = S.silentSound ? 'playback' : 'ambient'; } catch (e) { /* not supported */ }
 }
-function tone(seq) {
-  if (!S.sound) return;
-  try {
-    applyAudioSession();
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-    if (AC.state === 'suspended') AC.resume();
-    const t0 = AC.currentTime;
-    seq.forEach(([f, at, dur, type]) => {
-      const o = AC.createOscillator(), g = AC.createGain();
-      o.type = type || 'triangle'; o.frequency.value = f;
-      const s = t0 + (at || 0), d = dur || 0.2;
-      g.gain.setValueAtTime(0.0001, s);
-      g.gain.exponentialRampToValueAtTime(0.2, s + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, s + d);
-      o.connect(g); g.connect(AC.destination); o.start(s); o.stop(s + d + 0.05);
-    });
-  } catch (e) { /* audio blocked */ }
+function audio() {
+  applyAudioSession();
+  if (!AC) {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+    MASTER = AC.createGain(); MASTER.gain.value = 0.9; MASTER.connect(comp); comp.connect(AC.destination);
+    // small generated room reverb for a softer, rounder sound
+    const len = Math.floor(AC.sampleRate * 0.9), ir = AC.createBuffer(2, len, AC.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    const conv = AC.createConvolver(); conv.buffer = ir;
+    VERB = AC.createGain(); VERB.gain.value = 0.16; VERB.connect(conv); conv.connect(comp);
+  }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
 }
+function voice(at, dur, vol) {
+  const g = AC.createGain(), t = AC.currentTime + at;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(MASTER); g.connect(VERB); return { g, t };
+}
+// bell-like chime: a few inharmonic sine partials that decay at different speeds
+function bell(freq, at, dur, vol) {
+  [[1, 1], [2.0, 0.42], [3.01, 0.2], [4.2, 0.09]].forEach(([m, amp], k) => {
+    const { g, t } = voice(at, dur / (1 + k * 0.7), vol * amp);
+    const o = AC.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(freq * m, t);
+    o.connect(g); o.start(t); o.stop(t + dur + 0.05);
+  });
+}
+// soft rounded tone with optional pitch glide (for the wrong-answer "bwomp")
+function soft(f1, f2, at, dur, vol) {
+  const { g, t } = voice(at, dur, vol);
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = 0.7;
+  const o = AC.createOscillator(); o.type = 'triangle';
+  o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur * 0.8);
+  o.connect(lp); lp.connect(g); o.start(t); o.stop(t + dur + 0.05);
+}
+function play(fn) { if (!S.sound) return; try { audio(); fn(); } catch (e) { /* audio blocked */ } }
 /* Haptics: Android uses navigator.vibrate. iOS Safari has no vibrate API, but toggling a native
    <input type="checkbox" switch> (iOS 18+) fires the system haptic, so we click a hidden one. */
 let hapticLabel = null;
@@ -217,13 +236,13 @@ function haptic(times) {
   } catch (e) { /* no haptics */ }
 }
 const SFX = {
-  tap: () => tone([[660, 0, 0.08]]),
-  ok: () => { tone([[784, 0, 0.16], [1047, 0.09, 0.25]]); haptic(1); },
-  bad: () => { tone([[330, 0, 0.18, 'sawtooth'], [220, 0.12, 0.25, 'sawtooth']]); haptic(2); },
-  start: () => tone([[523, 0, 0.12], [784, 0.08, 0.2]]),
-  done: () => { tone([[523, 0, 0.15], [659, 0.12, 0.15], [784, 0.24, 0.15], [1047, 0.36, 0.35]]); haptic(3); },
-  chest: () => { tone([[392, 0, 0.12], [523, 0.1, 0.12], [659, 0.2, 0.12], [784, 0.3, 0.12], [1047, 0.4, 0.4]]); haptic(3); },
-  badge: () => { tone([[880, 0, 0.12], [1175, 0.1, 0.3]]); haptic(2); }
+  tap: () => play(() => bell(1180, 0, 0.09, 0.07)),
+  ok: () => { play(() => { bell(1318.5, 0, 0.55, 0.2); bell(1760, 0.09, 0.8, 0.22); }); haptic(1); },
+  bad: () => { play(() => { soft(330, 262, 0, 0.22, 0.24); soft(262, 196, 0.13, 0.34, 0.22); }); haptic(2); },
+  start: () => play(() => { bell(880, 0, 0.35, 0.1); bell(1318.5, 0.07, 0.45, 0.1); }),
+  done: () => { play(() => { [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(f, i * 0.11, 0.9, 0.17)); [523.25, 659.25, 783.99].forEach(f => soft(f, f, 0.44, 1.1, 0.06)); }); haptic(3); },
+  chest: () => { play(() => [784, 988, 1175, 1568, 1976].forEach((f, i) => bell(f, i * 0.07, 0.7, 0.15))); haptic(3); },
+  badge: () => { play(() => { bell(1568, 0, 0.6, 0.18); bell(2093, 0.1, 0.9, 0.18); }); haptic(2); }
 };
 
 /* ---------------------------------------------------------------- markdown-ish text */
@@ -538,6 +557,8 @@ function openChest(node) {
 const app = () => document.getElementById('app');
 function render() {
   const root = app();
+  const prevScroll = $('#lessonScroll');
+  const keep = UI.screen === 'lesson' && L && prevScroll && UI.lastQ === L.i + ':' + L.queue[L.i].q.id ? prevScroll.scrollTop : null;
   let html = '';
   if (UI.screen === 'loading') html = `<div class="loading">${NUVI(140, 'bob')}<div>Loading questions...</div></div>`;
   else if (UI.screen === 'error') html = `<div class="loading">${NUVI_SAD(140)}<div>Could not load the question bank.</div><div class="sub">${esc(UI.err || '')}</div><button class="btn small" data-a="reload">Try again</button></div>`;
@@ -545,7 +566,12 @@ function render() {
   else if (UI.screen === 'done') html = renderDone();
   else html = renderHome();
   root.innerHTML = html + renderModal();
-  if (UI.screen === 'lesson') attachDrag();
+  if (UI.screen === 'lesson') {
+    attachDrag();
+    const sc = $('#lessonScroll');
+    if (sc && keep != null) sc.scrollTop = keep;
+    UI.lastQ = L.i + ':' + L.queue[L.i].q.id;
+  }
   if (UI.screen === 'home' && UI.restoreScroll != null) { const sc = $('#mainScroll'); if (sc) sc.scrollTop = UI.restoreScroll; UI.restoreScroll = null; }
 }
 function scrollTop() { const sc = $('#lessonScroll'); if (sc) sc.scrollTop = 0; }
