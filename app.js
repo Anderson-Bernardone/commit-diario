@@ -1,7 +1,7 @@
 'use strict';
 /* Commit Diário · AZ-104 daily practice. Vanilla JS, offline-first. */
 
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.4.0';
 const STORE_KEY = 'commitDiario.v1';
 const LESSON_SIZE = 7;
 const DAILY_SIZE = 10;
@@ -191,7 +191,7 @@ function audio() {
     const len = Math.floor(AC.sampleRate * 0.9), ir = AC.createBuffer(2, len, AC.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     const conv = AC.createConvolver(); conv.buffer = ir;
-    VERB = AC.createGain(); VERB.gain.value = 0.16; VERB.connect(conv); conv.connect(comp);
+    VERB = AC.createGain(); VERB.gain.value = 0.06; VERB.connect(conv); conv.connect(comp);
   }
   if (AC.state === 'suspended') AC.resume();
   return AC;
@@ -218,6 +218,22 @@ function soft(f1, f2, at, dur, vol) {
   o.connect(lp); lp.connect(g); o.start(t); o.stop(t + dur + 0.05);
 }
 function play(fn) { if (!S.sound) return; try { audio(); fn(); } catch (e) { /* audio blocked */ } }
+/* Recorded UI sounds (Kenney Interface Sounds, CC0). Synth chimes are only a fallback while they load. */
+const SAMPLES = {}, SAMPLE_NAMES = ['correct', 'wrong', 'complete', 'chest', 'badge', 'sparkle'];
+let samplesLoading = false;
+function loadSamples() {
+  if (samplesLoading || !AC) return; samplesLoading = true;
+  SAMPLE_NAMES.forEach(n => fetch('sounds/' + n + '.mp3').then(r => r.arrayBuffer())
+    .then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(buf => { SAMPLES[n] = buf; }).catch(() => {}));
+}
+function sample(name, at, vol) {
+  const buf = SAMPLES[name]; if (!buf) return false;
+  const s = AC.createBufferSource(), g = AC.createGain();
+  s.buffer = buf; g.gain.value = vol == null ? 0.9 : vol;
+  s.connect(g); g.connect(MASTER); s.start(AC.currentTime + (at || 0));
+  return true;
+}
+function sfx(name, at, vol, fallback) { play(() => { loadSamples(); if (!sample(name, at, vol) && fallback) fallback(); }); }
 /* Haptics: Android uses navigator.vibrate. iOS Safari has no vibrate API, but toggling a native
    <input type="checkbox" switch> (iOS 18+) fires the system haptic, so we click a hidden one. */
 let hapticLabel = null;
@@ -236,13 +252,13 @@ function haptic(times) {
   } catch (e) { /* no haptics */ }
 }
 const SFX = {
-  tap: () => play(() => bell(1180, 0, 0.09, 0.07)),
-  ok: () => { play(() => { bell(1318.5, 0, 0.55, 0.2); bell(1760, 0.09, 0.8, 0.22); }); haptic(1); },
-  bad: () => { play(() => { soft(330, 262, 0, 0.22, 0.24); soft(262, 196, 0.13, 0.34, 0.22); }); haptic(2); },
-  start: () => play(() => { bell(880, 0, 0.35, 0.1); bell(1318.5, 0.07, 0.45, 0.1); }),
-  done: () => { play(() => { [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(f, i * 0.11, 0.9, 0.17)); [523.25, 659.25, 783.99].forEach(f => soft(f, f, 0.44, 1.1, 0.06)); }); haptic(3); },
-  chest: () => { play(() => [784, 988, 1175, 1568, 1976].forEach((f, i) => bell(f, i * 0.07, 0.7, 0.15))); haptic(3); },
-  badge: () => { play(() => { bell(1568, 0, 0.6, 0.18); bell(2093, 0.1, 0.9, 0.18); }); haptic(2); }
+  tap: () => { /* no sound when picking an option */ },
+  ok: () => { sfx('correct', 0, 0.9, () => { bell(1318.5, 0, 0.55, 0.2); bell(1760, 0.09, 0.8, 0.22); }); haptic(1); },
+  bad: () => { sfx('wrong', 0, 0.9, () => { soft(330, 262, 0, 0.22, 0.24); soft(262, 196, 0.13, 0.34, 0.22); }); haptic(2); },
+  start: () => play(() => loadSamples()),
+  done: () => { sfx('complete', 0, 0.9, () => [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(f, i * 0.11, 0.9, 0.17))); sfx('sparkle', 0.45, 0.6); haptic(3); },
+  chest: () => { sfx('chest', 0, 0.9, () => [784, 988, 1175, 1568].forEach((f, i) => bell(f, i * 0.07, 0.7, 0.15))); sfx('complete', 0.25, 0.8); haptic(3); },
+  badge: () => { sfx('badge', 0, 0.9, () => bell(1568, 0, 0.6, 0.18)); sfx('sparkle', 0.3, 0.6); haptic(2); }
 };
 
 /* ---------------------------------------------------------------- markdown-ish text */
@@ -1010,6 +1026,7 @@ function attachDrag() {
 /* ---------------------------------------------------------------- events */
 let suppressClick = 0;
 function onClick(e) {
+  if (S.sound && !samplesLoading) { try { audio(); loadSamples(); } catch (err) { /* ignore */ } }
   const el = e.target.closest('[data-a]');
   if (!el) return;
   if (Date.now() < suppressClick) return;
