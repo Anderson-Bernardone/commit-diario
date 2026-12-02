@@ -133,7 +133,7 @@ button{font-family:inherit;color:inherit}
 .pool{display:flex;flex-direction:column;gap:8px}
 .chipq{touch-action:none;user-select:none;-webkit-user-select:none}
 .chipq .num{color:var(--blue);font-weight:900;margin-right:4px}
-.ghost{position:fixed;z-index:50;pointer-events:none;opacity:.92;transform:rotate(-2deg) scale(1.03);box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.dragghost{position:fixed;z-index:50;pointer-events:none;opacity:.92;transform:rotate(-2deg) scale(1.03);box-shadow:0 10px 24px rgba(0,0,0,.18)}
 
 .lfoot{padding:12px 18px calc(var(--sb) + 14px);border-top:2px solid var(--line2);background:#fff}
 .sheet{padding:16px 18px calc(var(--sb) + 14px);animation:up .28s ease-out;max-height:62dvh;display:flex;flex-direction:column}

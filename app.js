@@ -903,7 +903,7 @@ function attachDrag() {
         if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return;
         if (!moved) {
           moved = true; const r = el.getBoundingClientRect();
-          ghost = el.cloneNode(true); ghost.classList.add('ghost'); ghost.style.width = r.width + 'px'; ghost.style.left = r.left + 'px'; ghost.style.top = r.top + 'px';
+          ghost = el.cloneNode(true); ghost.classList.add('dragghost'); ghost.style.width = r.width + 'px'; ghost.style.left = r.left + 'px'; ghost.style.top = r.top + 'px';
           ghost.dataset.ox = sx - r.left; ghost.dataset.oy = sy - r.top; document.body.appendChild(ghost); el.style.opacity = '.3';
         }
         ghost.style.left = (ev.clientX - ghost.dataset.ox) + 'px'; ghost.style.top = (ev.clientY - ghost.dataset.oy) + 'px';
