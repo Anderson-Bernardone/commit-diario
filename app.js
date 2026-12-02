@@ -1,7 +1,7 @@
 'use strict';
 /* Commit Diário · AZ-104 daily practice. Vanilla JS, offline-first. */
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const STORE_KEY = 'commitDiario.v1';
 const LESSON_SIZE = 7;
 const DAILY_SIZE = 10;
@@ -61,7 +61,7 @@ function levelFloor(l) { return 50 * l * (l - 1); }
 
 /* ---------------------------------------------------------------- state */
 const DEFAULT = () => ({
-  v: 1, xp: 0, streak: 0, best: 0, freezes: 0, lastGoal: null, day: today(), dayXp: 0, goal: 30, sound: true,
+  v: 1, xp: 0, streak: 0, best: 0, freezes: 0, lastGoal: null, day: today(), dayXp: 0, goal: 30, sound: true, haptics: true, silentSound: true,
   done: {}, chests: {}, q: {}, flags: [], badges: {}, hist: {},
   stats: { answered: 0, correct: 0, lessons: 0, perfect: 0, bestCombo: 0, subnet: 0, mocks: 0, bestMock: 0 }
 });
@@ -178,9 +178,13 @@ function newBadges() {
 
 /* ---------------------------------------------------------------- sound */
 let AC = null;
+function applyAudioSession() {
+  try { if (navigator.audioSession) navigator.audioSession.type = S.silentSound ? 'playback' : 'ambient'; } catch (e) { /* not supported */ }
+}
 function tone(seq) {
   if (!S.sound) return;
   try {
+    applyAudioSession();
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     if (AC.state === 'suspended') AC.resume();
     const t0 = AC.currentTime;
@@ -195,14 +199,31 @@ function tone(seq) {
     });
   } catch (e) { /* audio blocked */ }
 }
+/* Haptics: Android uses navigator.vibrate. iOS Safari has no vibrate API, but toggling a native
+   <input type="checkbox" switch> (iOS 18+) fires the system haptic, so we click a hidden one. */
+let hapticLabel = null;
+function haptic(times) {
+  if (!S.haptics) return;
+  times = times || 1;
+  try {
+    if (navigator.vibrate) { navigator.vibrate(times === 1 ? 25 : Array.from({ length: times * 2 - 1 }, (_, i) => i % 2 ? 70 : 35)); return; }
+    if (!hapticLabel) {
+      const l = document.createElement('label'); l.setAttribute('aria-hidden', 'true');
+      l.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0';
+      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+      l.appendChild(i); document.body.appendChild(l); hapticLabel = l;
+    }
+    for (let k = 0; k < times; k++) setTimeout(() => hapticLabel.click(), k * 110);
+  } catch (e) { /* no haptics */ }
+}
 const SFX = {
   tap: () => tone([[660, 0, 0.08]]),
-  ok: () => tone([[784, 0, 0.16], [1047, 0.09, 0.25]]),
-  bad: () => tone([[330, 0, 0.18, 'sawtooth'], [220, 0.12, 0.25, 'sawtooth']]),
+  ok: () => { tone([[784, 0, 0.16], [1047, 0.09, 0.25]]); haptic(1); },
+  bad: () => { tone([[330, 0, 0.18, 'sawtooth'], [220, 0.12, 0.25, 'sawtooth']]); haptic(2); },
   start: () => tone([[523, 0, 0.12], [784, 0.08, 0.2]]),
-  done: () => tone([[523, 0, 0.15], [659, 0.12, 0.15], [784, 0.24, 0.15], [1047, 0.36, 0.35]]),
-  chest: () => tone([[392, 0, 0.12], [523, 0.1, 0.12], [659, 0.2, 0.12], [784, 0.3, 0.12], [1047, 0.4, 0.4]]),
-  badge: () => tone([[880, 0, 0.12], [1175, 0.1, 0.3]])
+  done: () => { tone([[523, 0, 0.15], [659, 0.12, 0.15], [784, 0.24, 0.15], [1047, 0.36, 0.35]]); haptic(3); },
+  chest: () => { tone([[392, 0, 0.12], [523, 0.1, 0.12], [659, 0.2, 0.12], [784, 0.3, 0.12], [1047, 0.4, 0.4]]); haptic(3); },
+  badge: () => { tone([[880, 0, 0.12], [1175, 0.1, 0.3]]); haptic(2); }
 };
 
 /* ---------------------------------------------------------------- markdown-ish text */
@@ -682,6 +703,8 @@ function renderProfile() {
       <div class="sub" style="font-size:12px;margin-top:8px">A day counts for your streak when you reach the goal. Every 7 days in a row you earn a streak freeze (max 2).</div></div>
     <div class="card">
       <div class="kv"><span>Sound effects</span><button class="btn small ${S.sound ? 'green' : 'ghost'}" data-a="sound">${S.sound ? 'On' : 'Off'}</button></div>
+      <div class="kv"><span style="max-width:62%">Play sounds in silent mode<br><span class="sub" style="font-size:11px;font-weight:700">On pauses music while the app plays sounds</span></span><button class="btn small ${S.silentSound ? 'green' : 'ghost'}" data-a="silent">${S.silentSound ? 'On' : 'Off'}</button></div>
+      <div class="kv"><span>Vibration</span><button class="btn small ${S.haptics ? 'green' : 'ghost'}" data-a="haptics">${S.haptics ? 'On' : 'Off'}</button></div>
       <div class="kv"><span>Offline images</span><span id="offline" class="sub">checking...</span></div>
       <div class="kv"><span>Back up progress</span><button class="btn small ghost" data-a="export">Export</button></div>
       <div class="kv"><span>Restore backup</span><label class="btn small ghost" style="display:inline-block">Import<input type="file" accept="application/json,.json" data-a="import" hidden></label></div>
@@ -1024,6 +1047,8 @@ function onClick(e) {
     case 'reviewWrong': { const ids = L.wrong.slice(); L = null; startSession('list', { ids, title: 'Mock exam mistakes' }); break; }
     case 'goal': S.goal = +v; save(); SFX.tap(); render(); offlineStatus(); break;
     case 'sound': S.sound = !S.sound; save(); render(); SFX.tap(); offlineStatus(); break;
+    case 'silent': S.silentSound = !S.silentSound; save(); applyAudioSession(); render(); SFX.tap(); offlineStatus(); break;
+    case 'haptics': S.haptics = !S.haptics; save(); render(); haptic(1); offlineStatus(); break;
     case 'export': exportData(); break;
     case 'reset': UI.modal = { kind: 'confirm', title: 'Reset everything?', text: 'XP, streak, badges and review history will be erased. This cannot be undone.', yes: 'Reset', no: 'Cancel', act: 'doReset' }; render(); break;
     case 'doReset': S = DEFAULT(); save(); UI.modal = null; render(); toast('Progress reset.'); break;
