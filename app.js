@@ -113,11 +113,12 @@ function buildUnits() {
   UNITS = [];
   for (let d = 1; d <= 5; d++) {
     const qs = BANK.filter(q => q.d === d).sort((a, b) => subOf(a).localeCompare(subOf(b)) || a.n - b.n);
-    const nodes = []; let li = 0;
+    const nodes = []; let li = 0, mixed = 0;
     for (let i = 0; i < qs.length; i += LESSON_SIZE) {
       const ids = qs.slice(i, i + LESSON_SIZE).map(q => q.id);
       const cnt = {}; ids.forEach(id => { const s = subOf(BY[id]); cnt[s] = (cnt[s] || 0) + 1; });
-      const title = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0][0];
+      let title = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0][0];
+      if (title === 'Mixed topics') { mixed++; title = 'Mixed practice ' + mixed; }
       nodes.push({ kind: 'lesson', id: `u${d}l${li}`, ids, title });
       li++;
       if (li % 5 === 0 && i + LESSON_SIZE < qs.length) nodes.push({ kind: 'chest', id: `u${d}c${li / 5}` });
@@ -783,7 +784,7 @@ function whyHtml(q) {
     const already = parts.join('').includes(esc(q.exp).slice(0, 60));
     if (!already) parts.push(`<details><summary>Full explanation</summary><div>${esc(q.exp)}</div></details>`);
   }
-  if (q.gen && q.exp && !L.ok) parts.push(`<p>${esc(q.exp)}</p>`);
+  if (q.gen && q.exp && !L.ok && !parts.join('').includes(esc(q.exp))) parts.push(`<p>${esc(q.exp)}</p>`);
   if (q.ansImg && q.ansImg.length && q.type !== 'reveal') parts.push(`<details><summary>Answer area from the exam</summary><div>${imgsHtml(q.ansImg, 'Answer area')}</div></details>`);
   return parts.join('');
 }

@@ -1,5 +1,5 @@
 /* Commit Diário service worker: offline shell + image cache. Bump SHELL_CACHE on every deploy. */
-const SHELL_CACHE = 'cd-shell-v1.0.3';
+const SHELL_CACHE = 'cd-shell-v1.0.4';
 const IMG_CACHE = 'cd-img-v1';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'data/bank.json', 'manifest.webmanifest',
