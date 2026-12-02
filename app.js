@@ -320,7 +320,7 @@ function startSession(kind, opts) {
   opts = opts || {};
   let items = [], title = '';
   if (kind === 'lesson') {
-    const node = opts.node; items = node.ids.map(id => BY[id]); title = node.title;
+    const node = opts.node; items = node.ids.map(id => BY[id]); items = items.filter(q => q.type !== 'reveal').concat(items.filter(q => q.type === 'reveal')); title = node.title;
   } else if (kind === 'daily') {
     const t = today();
     const due = shuffle(BANK.filter(q => S.q[q.id] && S.q[q.id].due <= t)).sort((a, b) => qstate(a.id).b - qstate(b.id).b).slice(0, 4);
