@@ -1,8 +1,8 @@
 /* Commit Diário service worker: offline shell + image cache. Bump SHELL_CACHE on every deploy. */
-const SHELL_CACHE = 'cd-shell-v1.4.0';
+const SHELL_CACHE = 'cd-shell-v1.5.0';
 const IMG_CACHE = 'cd-img-v1';
 const SHELL = [
-  './', 'index.html', 'styles.css', 'app.js', 'data/bank.json', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'app.js', 'data/bank.json', 'data/study.json', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'fonts/nunito-latin-600-normal.woff2', 'fonts/nunito-latin-700-normal.woff2',
   'fonts/nunito-latin-800-normal.woff2', 'fonts/nunito-latin-900-normal.woff2',
