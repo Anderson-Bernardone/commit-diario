@@ -1,7 +1,7 @@
 'use strict';
 /* Azulingo · AZ-104 daily practice. Vanilla JS, offline-first. */
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const STORE_KEY = 'azulingo.v1';
 const LESSON_SIZE = 7;
 const DAILY_SIZE = 10;
@@ -682,6 +682,7 @@ function render() {
   else if (UI.screen === 'lesson') html = renderLesson();
   else if (UI.screen === 'done') html = renderDone();
   else html = renderHome();
+  root.className = 'scr-' + UI.screen;
   root.innerHTML = html + renderModal();
   if (UI.screen === 'lesson') {
     attachDrag();
@@ -704,7 +705,7 @@ function topbar() {
 }
 function tabbar() {
   const tabs = [['learn', 'Learn'], ['review', 'Review'], ['study', 'Study'], ['subnet', 'Subnet'], ['user', 'Profile']];
-  return `<nav class="tabbar">${tabs.map(([k, n]) => {
+  return `<nav class="tabbar"><div class="brand">${NUVI(44)}<span>Azulingo</span></div>${tabs.map(([k, n]) => {
     const on = UI.tab === k; const c = on ? '#1A7CF5' : '#7A8496';
     return `<button class="tab ${on ? 'on' : ''}" data-a="tab" data-v="${k}" aria-label="${n}">${ic(k, 26, c)}<span>${n}</span></button>`;
   }).join('')}</nav>`;
@@ -716,7 +717,7 @@ function renderHome() {
   else if (UI.tab === 'subnet') body = renderSubnet();
   else if (UI.tab === 'study') body = renderStudy();
   else body = renderProfile();
-  return topbar() + `<main class="scroll" id="mainScroll">${body}</main>` + tabbar();
+  return topbar() + `<main class="scroll" id="mainScroll">${body}</main>` + renderRail() + tabbar();
 }
 function ring(p, size, color) {
   const r = 22, c = 2 * Math.PI * r;
@@ -727,11 +728,7 @@ function ring(p, size, color) {
 function renderLearn() {
   rollover();
   const p = S.dayXp / S.goal;
-  let html = `<div class="pad">
-    <div class="daily">${ring(p, 58, p >= 1 ? '#1FAF63' : '#F5A60A')}
-      <div class="txt"><div class="t1">${p >= 1 ? 'Daily goal done!' : 'Daily goal'}</div><div class="t2">${S.dayXp}/${S.goal} XP today${S.streak ? ` · ${S.streak} day streak` : ''}</div></div>
-      <button class="btn small ${p >= 1 ? 'green' : ''}" data-a="daily">${p >= 1 ? 'More' : 'Start'}</button>
-    </div>${examChip()}`;
+  let html = `<div class="pad learn"><div class="mob">${dailyCard()}${examChip()}</div>`;
   UNITS.forEach(u => {
     const D = DOMAINS[u.d];
     const lessons = u.nodes.filter(n => n.kind === 'lesson');
@@ -771,6 +768,33 @@ function renderLearn() {
   return html;
 }
 
+function dailyCard() {
+  rollover();
+  const p = S.dayXp / S.goal;
+  return `<div class="daily">${ring(p, 58, p >= 1 ? '#1FAF63' : '#F5A60A')}
+      <div class="txt"><div class="t1">${p >= 1 ? 'Daily goal done!' : 'Daily goal'}</div><div class="t2">${S.dayXp}/${S.goal} XP today${S.streak ? ` · ${S.streak} day streak` : ''}</div></div>
+      <button class="btn small ${p >= 1 ? 'green' : ''}" data-a="daily">${p >= 1 ? 'More' : 'Start'}</button>
+    </div>`;
+}
+/* right column, only shown on wide screens (CSS hides it on phones) */
+function renderRail() {
+  const lvl = levelOf(S.xp), acc = S.stats.answered ? Math.round(100 * S.stats.correct / S.stats.answered) : 0;
+  const mast = Object.values(S.q).filter(x => x.b >= 3).length;
+  const t = today();
+  const due = BANK.filter(q => S.q[q.id] && S.q[q.id].due <= t).length;
+  const week = Array.from({ length: 7 }, (_, k) => t - 6 + k);
+  const max = Math.max(S.goal, ...week.map(d => S.hist[d] || 0));
+  const bars = week.map(d => { const v = S.hist[d] || 0; const day = new Date(d * 864e5).toLocaleDateString('en-US', { weekday: 'narrow', timeZone: 'UTC' });
+    return `<div class="wk"><i style="height:${Math.max(4, Math.round(64 * v / max))}px;background:${v >= S.goal ? 'var(--green)' : v ? 'var(--gold)' : 'var(--line)'}"></i><span>${day}</span></div>`; }).join('');
+  return `<aside class="rail scroll">
+    ${dailyCard()}${examChip()}
+    <div class="card" style="margin-top:12px"><div style="font-weight:900;font-size:16px;margin-bottom:10px">This week</div><div class="week">${bars}</div></div>
+    <div class="card"><div class="rstats">
+      ${[['crown', '#1A7CF5', 'Level ' + lvl, 'XP ' + S.xp], ['target', '#1FAF63', acc + '%', 'Accuracy'], ['brain', '#B4378E', mast, 'Mastered'], ['clock', '#E8650A', due, 'Due today']]
+        .map(([i, c, v, l]) => `<div>${ic(i, 24, c)}<div><b>${v}</b><span>${l}</span></div></div>`).join('')}</div></div>
+    ${(S.mocks || []).length ? `<div class="card"><div style="font-weight:900;font-size:16px">Mock exams</div>${mockHistory(4)}</div>` : `<div class="card"><div style="font-weight:900;font-size:16px">Mock exam</div><div class="sub" style="margin:4px 0 10px">See where you stand.</div><div class="row"><button class="btn small" data-a="mock">Full</button><button class="btn small ghost" data-a="mini">Mini</button></div></div>`}
+  </aside>`;
+}
 function examChip() {
   const n = daysToExam();
   if (n === null) return `<label class="examchip set">${ic('cal', 20, '#1A7CF5')}<span>When is your exam? <b>Set the date</b></span><input type="date" data-a="examDate" aria-label="Exam date"></label>`;
@@ -790,7 +814,7 @@ function renderReview() {
       <div style="width:52px;height:52px;border-radius:16px;background:${color}1A;display:flex;align-items:center;justify-content:center;flex:none">${ic(icon, 30, color)}</div>
       <div style="flex:1;min-width:0"><div style="font-weight:900;font-size:17px">${title}</div><div class="sub">${text}</div></div>
       <button class="btn small ${dis ? 'off' : ''}" data-a="${act}">${btn}</button></div>`;
-  return `<div class="pad">
+  return `<div class="pad cols">
     <h2 class="h2">Review</h2><p class="sub" style="margin:4px 0 14px">Spaced repetition brings questions back right before you forget them.</p>
     ${card('target', '#C98400', 'Exam traps', `${BANK.filter(q => q.trap).length} trap cards. Quick flips, your weak spots first`, 'Flip', 'traps', false)}
     ${card('review', '#E0444B', 'Fix mistakes', mist ? `${mist} question${mist > 1 ? 's' : ''} you got wrong` : 'No open mistakes. Nice!', 'Go', 'mistakes', !mist)}
@@ -885,7 +909,7 @@ function studySearch(q) {
 /* ---------------------------------------------------------------- subnet tab */
 function renderSubnet() {
   const rows = [24, 25, 26, 27, 28, 29].map(p => `<tr><td>/${p}</td><td>${2 ** (32 - p)}</td><td><strong>${2 ** (32 - p) - 5}</strong></td></tr>`).join('');
-  return `<div class="pad">
+  return `<div class="pad cols">
     <div class="card" style="text-align:center;background:#FFF7F0;border-color:#F8D3B5">
       ${ic('subnet', 54, '#C2410C')}
       <h2 class="h2" style="margin-top:8px">Subnet trainer</h2>
@@ -920,7 +944,7 @@ function renderProfile() {
       <div class="bar" style="margin-top:6px"><i style="width:${Math.round(100 * m / ids.length)}%;background:${DOMAINS[d].c}"></i></div><div class="sub" style="font-size:12px;margin-top:3px">${m}/${ids.length} mastered</div></div>`;
   }).join('');
   const goals = [20, 30, 50, 80];
-  return `<div class="pad">
+  return `<div class="pad cols">
     <div class="card" style="display:flex;gap:14px;align-items:center">
       <div style="width:64px;height:64px;border-radius:50%;background:#1A7CF5;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 0 #0F5FC2;flex:none"><span style="font-size:11px;font-weight:800">LEVEL</span><span style="font-size:24px;font-weight:900;line-height:1">${lvl}</span></div>
       <div style="flex:1"><div style="font-weight:900;font-size:18px">${S.xp} XP</div><div class="bar o" style="margin:6px 0 4px"><i style="width:${Math.round(100 * (S.xp - lo) / (hi - lo))}%"></i></div><div class="sub" style="font-size:12px">${hi - S.xp} XP to level ${lvl + 1}</div></div>
