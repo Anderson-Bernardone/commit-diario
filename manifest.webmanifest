@@ -1,6 +1,6 @@
 {
-  "name": "Commit Diário",
-  "short_name": "Commit Diário",
+  "name": "Azulingo",
+  "short_name": "Azulingo",
   "description": "Daily AZ-104 practice with streaks, XP and spaced repetition.",
   "start_url": "./",
   "scope": "./",

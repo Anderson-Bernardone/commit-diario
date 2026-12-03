@@ -1,8 +1,8 @@
 'use strict';
-/* Commit Diário · AZ-104 daily practice. Vanilla JS, offline-first. */
+/* Azulingo · AZ-104 daily practice. Vanilla JS, offline-first. */
 
-const APP_VERSION = '1.5.1';
-const STORE_KEY = 'commitDiario.v1';
+const APP_VERSION = '1.6.0';
+const STORE_KEY = 'azulingo.v1';
 const LESSON_SIZE = 7;
 const DAILY_SIZE = 10;
 const MOCK_SIZE = 50;
@@ -858,7 +858,7 @@ function studyNotes() {
   for (let d = 1; d <= 5; d++) {
     const a = -Math.PI / 2 + (d - 1) * 2 * Math.PI / 5, x = cx + r * Math.cos(a), y = cy + r * Math.sin(a), D = DOMAINS[d];
     hub += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${D.c}" stroke-width="3" opacity=".5"/>`;
-    hub += `<g data-a="hub" data-v="${d}" style="cursor:pointer"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="31" fill="${D.c}"/><text x="${x.toFixed(1)}" y="${(y - 2).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff">${esc(D.name.split(/ & | /)[0])}</text><text x="${x.toFixed(1)}" y="${(y + 12).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" opacity=".9">${D.w}</text></g>`;
+    hub += `<g data-a="hub" data-v="${d}" style="cursor:pointer"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="31" fill="${D.c}"/><text x="${x.toFixed(1)}" y="${(y - 2).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff">${['','Identity','Storage','Compute','Network','Monitor'][d]}</text><text x="${x.toFixed(1)}" y="${(y + 12).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" opacity=".9">${D.w}</text></g>`;
   }
   hub += `<circle cx="${cx}" cy="${cy}" r="34" fill="#fff" stroke="#1A7CF5" stroke-width="3"/><text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="15" font-weight="900" fill="#14325C">AZ-104</text></svg>`;
   return hub + `<div class="row" style="margin:4px 0 10px"><button class="btn small ghost" data-a="openAll" data-v="1">Expand all</button><button class="btn small ghost" data-a="openAll" data-v="0">Collapse all</button></div>` +
@@ -945,7 +945,7 @@ function renderProfile() {
       <div class="kv"><span>Restore backup</span><label class="btn small ghost" style="display:inline-block">Import<input type="file" accept="application/json,.json" data-a="import" hidden></label></div>
       <div class="kv"><span>Reset all progress</span><button class="btn small red" data-a="reset">Reset</button></div>
     </div>
-    <p class="sub center" style="font-size:12px;line-height:1.5">Commit Diário ${APP_VERSION} · ${BANK.length} questions from a community AZ-104 dump (Jun 2026), checked against the Microsoft Learn skills outline. Answers in dumps can be wrong: flag anything that looks off.</p>
+    <p class="sub center" style="font-size:12px;line-height:1.5">Azulingo ${APP_VERSION} · ${BANK.length} questions from a community AZ-104 dump (Jun 2026), checked against the Microsoft Learn skills outline. Answers in dumps can be wrong: flag anything that looks off.</p>
   </div>`;
 }
 function offlineStatus() {
@@ -1357,14 +1357,14 @@ function onChange(e) {
   if (el.dataset.a === 'examDate') { S.examDate = el.value || ''; save(); render(); if (UI.tab === 'user') offlineStatus(); if (el.value) toast('Exam date saved.'); }
   if (el.dataset.a === 'import' && el.files && el.files[0]) {
     const r = new FileReader();
-    r.onload = () => { try { const d = JSON.parse(r.result); if (!d || typeof d.xp !== 'number') throw new Error('bad'); S = Object.assign(DEFAULT(), d); save(); render(); toast('Backup restored.'); } catch (err) { toast('That file is not a Commit Diário backup.'); } };
+    r.onload = () => { try { const d = JSON.parse(r.result); if (!d || typeof d.xp !== 'number') throw new Error('bad'); S = Object.assign(DEFAULT(), d); save(); render(); toast('Backup restored.'); } catch (err) { toast('That file is not an Azulingo backup.'); } };
     r.readAsText(el.files[0]);
   }
 }
 function exportData() {
   const blob = new Blob([JSON.stringify(S)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `commit-diario-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `azulingo-backup-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 

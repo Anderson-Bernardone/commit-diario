@@ -1,10 +1,10 @@
-# Commit Diário
+# Azulingo
 
 Daily AZ-104 practice in the style of a language app: a lesson path per exam domain, XP, streaks, combos, badges and spaced repetition. It runs as an offline web app (PWA) on iPhone.
 
 ## Install on iPhone
 
-1. Open https://anderson-bernardone.github.io/commit-diario/ in Safari.
+1. Open https://az104-study.github.io/azulingo/ in Safari.
 2. Tap Share, then "Add to Home Screen".
 3. Open it once with internet so it can download all exhibit images. After that it works offline.
 
