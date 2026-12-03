@@ -308,9 +308,9 @@ details.topic li{margin-bottom:5px}
 .guidebtn:active{transform:translateY(2px);box-shadow:none}
 .unit{top:8px}
 .node{position:relative}
-.nwrap{position:relative;width:96px;height:90px;display:flex;align-items:center;justify-content:center}
-.nring{position:absolute;inset:-4px 0 0 0;width:96px;height:96px;margin:-3px auto 0}
-.nodebtn.cur{transform:scale(1.04)}
+.nwrap{position:relative;width:100px;height:100px;display:flex;align-items:center;justify-content:center;margin:-12px 0 -2px}
+.nring{position:absolute;left:0;top:0;width:100px;height:100px;transform:translateY(2px);pointer-events:none}
+.nwrap .nodebtn{position:relative;margin-top:-6px}
 .pal{position:absolute;top:-6px;pointer-events:none;opacity:.95}
 .quests{margin-top:12px}
 .quest{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line2)}

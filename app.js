@@ -1,7 +1,7 @@
 'use strict';
 /* Azulingo · AZ-104 daily practice. Vanilla JS, offline-first. */
 
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.1';
 const STORE_KEY = 'azulingo.v1';
 const LESSON_SIZE = 7;
 const DAILY_SIZE = 10;
@@ -540,6 +540,7 @@ function startSession(kind, opts) {
     start: Date.now(), deadline: kind === 'mock' ? Date.now() + (opts.mini ? MINI_MINUTES : MOCK_MINUTES) * 60000 : 0, results: [],
     st: [], marks: {}, okArr: [], review: false
   };
+  if (kind !== 'mock') L.snap = JSON.stringify(S);
   resetAnswer();
   SFX.start();
   UI.screen = 'lesson';
@@ -705,7 +706,7 @@ function finishSession() {
 function quitSession() {
   if (L && L.review) { UI.screen = 'done'; UI.modal = null; render(); return; }
   if (L && L.first > 0 && !L.mock) {
-    UI.modal = { kind: 'confirm', title: 'Quit this lesson?', text: 'XP you already earned stays, but the lesson will not count as complete.', yes: 'Quit', no: 'Keep going', act: 'doQuit' };
+    UI.modal = { kind: 'confirm', title: 'Quit this lesson?', text: 'Everything from this lesson will be undone: XP, answers and review progress. You start from zero next time.', yes: 'Quit', no: 'Keep going', act: 'doQuit' };
     render(); return;
   }
   if (L && L.mock) {
@@ -714,7 +715,15 @@ function quitSession() {
   }
   doQuit();
 }
-function doQuit() { stopTimer(); L = null; UI.modal = null; UI.screen = 'home'; render(); }
+function doQuit() {
+  stopTimer();
+  if (L && L.snap && !L.mock) {
+    // roll back everything the unfinished session changed, but keep settings and flags the user just set
+    const keep = { flags: S.flags, sound: S.sound, haptics: S.haptics, silentSound: S.silentSound, theme: S.theme, goal: S.goal, examDate: S.examDate };
+    try { S = Object.assign(JSON.parse(L.snap), keep); save(); } catch (e) { /* keep current state */ }
+  }
+  L = null; UI.modal = null; UI.screen = 'home'; render();
+}
 
 let timerH = null;
 function startTimer() { stopTimer(); timerH = setInterval(() => { const el = $('#mocktime'); if (!L || !L.mock || L.review || UI.screen !== 'lesson') return stopTimer(); const left = L.deadline - Date.now(); if (left <= 0) { UI.modal = null; finishSession(); toast("Time's up!"); return; } if (el) { el.textContent = fmtTime(left); el.parentNode.classList.toggle('low', left < 5 * 60000); } }, 1000); }
@@ -810,7 +819,6 @@ function nodeRing(p, color) {
   return `<svg class="nring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--line)" stroke-width="7"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - clamp(p, 0, 1))}" transform="rotate(-90 50 50)"/></svg>`;
 }
 function nodeProgress(u, n) {
-  if (n.kind === 'lesson' || n.kind === 'practice') return n.ids.filter(id => S.q[id]).length / n.ids.length;
   if (n.kind === 'test') { const ls = u.nodes.filter(z => z.kind === 'lesson'); return ls.filter(z => S.done[z.id]).length / ls.length; }
   return 0;
 }
@@ -844,7 +852,7 @@ function renderLearn() {
         html += `<div class="node" style="transform:translateX(${x}px)">${pal}
           ${current ? `<div class="startbub bob" style="color:${D.c}">${n.kind === 'guide' ? 'READ' : n.kind === 'test' ? 'TEST' : 'START'}</div>` : ''}
           <div class="nwrap">${current ? nodeRing(nodeProgress(u, n), D.c) : ''}
-          <button class="nodebtn k-${n.kind} ${current ? 'cur' : ''}" style="background:${bg};--sh:${sh};box-shadow:0 6px 0 ${sh}" data-a="node" data-u="${u.d}" data-i="${i}" aria-label="${label}${done ? ', completed' : locked ? ', locked' : ''}">
+          <button class="nodebtn k-${n.kind} ${current ? 'cur pulse' : ''}" style="background:${bg};--sh:${sh};box-shadow:0 6px 0 ${sh}" data-a="node" data-u="${u.d}" data-i="${i}" aria-label="${label}${done ? ', completed' : locked ? ', locked' : ''}">
             ${nodeIcon(n.kind, state)}</button></div>
           <div class="nodelab">${label}</div></div>`;
       } else {
