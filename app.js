@@ -1,7 +1,7 @@
 'use strict';
 /* Azulingo · AZ-104 daily practice. Vanilla JS, offline-first. */
 
-const APP_VERSION = '1.8.1';
+const APP_VERSION = '1.8.2';
 const STORE_KEY = 'azulingo.v1';
 const LESSON_SIZE = 7;
 const DAILY_SIZE = 10;
@@ -125,7 +125,7 @@ function buildUnits() {
   UNITS = [];
   for (let d = 1; d <= 5; d++) {
     const qs = BANK.filter(q => q.d === d).sort((a, b) => subOf(a).localeCompare(subOf(b)) || a.n - b.n);
-    const nodes = [{ kind: 'guide', id: `u${d}guide`, title: 'Read the guide' }]; let li = 0, mixed = 0;
+    const nodes = [{ kind: 'guide', id: `u${d}guide`, title: 'Unit guide' }]; let li = 0, mixed = 0;
     for (let i = 0; i < qs.length; i += LESSON_SIZE) {
       const ids = qs.slice(i, i + LESSON_SIZE).map(q => q.id);
       const cnt = {}; ids.forEach(id => { const s = subOf(BY[id]); cnt[s] = (cnt[s] || 0) + 1; });
@@ -810,6 +810,7 @@ function ring(p, size, color) {
 /* ---------------------------------------------------------------- learn tab */
 const STEP_KINDS = ['guide', 'lesson', 'practice', 'test'];
 function nodeIcon(kind, state) {
+  if (kind === 'guide') return ic('study', 30, '#fff');
   if (state === 'done') return kind === 'test' ? ic('trophy', 30, '#fff') : ic('check', 30);
   if (state === 'locked') return { guide: ic('study', 26, 'var(--faint)'), practice: ic('dumbbell', 28, 'var(--faint)'), test: ic('trophy', 28, 'var(--faint)') }[kind] || ic('lock', 26);
   return { guide: ic('study', 30, '#fff'), practice: ic('dumbbell', 32, '#fff'), test: ic('trophy', 30, '#fff') }[kind] || ic('star', 30);
@@ -846,13 +847,14 @@ function renderLearn() {
         const locked = !done && !current && n.kind !== 'guide';
         const state = done ? 'done' : locked ? 'locked' : 'open';
         const gold = n.kind === 'test' ? '#F5A60A' : '#F5A60A';
-        const bg = done ? gold : !locked ? D.c : 'var(--locked)', sh = done ? '#C98400' : !locked ? D.sh : 'var(--shade)';
+        const isGuide = n.kind === 'guide';
+        const bg = isGuide ? D.c : done ? gold : !locked ? D.c : 'var(--locked)', sh = isGuide ? D.sh : done ? '#C98400' : !locked ? D.sh : 'var(--shade)';
         const label = n.kind === 'lesson' ? `${esc(n.title)}` : esc(n.title);
         if (n.kind === 'lesson') lessonNo++;
         html += `<div class="node" style="transform:translateX(${x}px)">${pal}
           ${current ? `<div class="startbub bob" style="color:${D.c}">${n.kind === 'guide' ? 'READ' : n.kind === 'test' ? 'TEST' : 'START'}</div>` : ''}
           <div class="nwrap">${current ? nodeRing(nodeProgress(u, n), D.c) : ''}
-          <button class="nodebtn k-${n.kind} ${current ? 'cur pulse' : ''}" style="background:${bg};--sh:${sh};box-shadow:0 6px 0 ${sh}" data-a="node" data-u="${u.d}" data-i="${i}" aria-label="${label}${done ? ', completed' : locked ? ', locked' : ''}">
+          <button class="nodebtn k-${n.kind} ${current ? 'cur pulse' : ''}" style="background:${bg};--sh:${sh};box-shadow:0 6px 0 ${sh}" data-a="node" data-u="${u.d}" data-i="${i}" aria-label="${label}${done && n.kind !== 'guide' ? ', completed' : locked ? ', locked' : ''}">
             ${nodeIcon(n.kind, state)}</button></div>
           <div class="nodelab">${label}</div></div>`;
       } else {
